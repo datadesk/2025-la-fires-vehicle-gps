@@ -64,8 +64,11 @@ def read_fire(fire):
             df = pd.read_csv(path, header=0 if i == 0 else None, names=COLUMNS)
             frames.append(df)
     df = pd.concat(frames, ignore_index=True)
-    df = df.dropna(how="all")  # drop blank rows left over from extraction
-    df["Local Time"] = pd.to_datetime(df["Local Time"], format="%m/%d/%Y %H:%M:%S")
+    df["Local Time"] = pd.to_datetime(
+        df["Local Time"], format="%m/%d/%Y %H:%M:%S", errors="coerce"
+    )
+    # Drop rows without a valid timestamp: blank rows, page stamps and cover-page text
+    df = df.dropna(subset=["Local Time"])
     return df
 
 eaton = read_fire("eaton")
@@ -137,7 +140,9 @@ The tables were pulled from the PDF with [pdfplumber](https://github.com/jsvine/
 
 ## Known issues
 
-- **Blank rows.** About 4% of rows are completely empty. They're a byproduct of the extraction and can be dropped.
+- **Blank rows.** About 67,000 rows, or about 2%, are completely empty. They're a byproduct of the extraction and can be dropped.
+- **Page stamps.** About 44,000 rows are empty except for `Street Info`, which holds `C`, `COLA - 004` or `COLA - 005`. This is text from the stamp on each page of the PDF, not a location.
+- **Cover pages.** Two files contain a few rows of scrambled text from cover pages in the PDF: `eaton/table1/eaton-table-1_pages_11488_to_11490.csv` and `eaton/table2/eaton-table-2_pages_21491_to_21546.csv`.
 - **Duplicate pings.** Some rows repeat the same unit, time and location.
 - **Garbled values.** A handful of cells contain stray text from the extraction, for example the `Unit ID` values `nance CN 41`, `ns HMCX` and `nt CN 106`, which should read `CN 41`, `HMCX` and `CN 106`. About 2,000 rows have a `City` of just `County` and an empty `State`.
 - **Test units.** Some rows are for test units, such as `ISD_Test`.
